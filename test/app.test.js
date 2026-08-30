@@ -124,3 +124,15 @@ test("POST /upload without auth returns 401", async () => {
     .attach("file", zipBuffer("x"), "a.zip");
   assert.equal(res.status, 401);
 });
+
+test("POST /upload over maxBytes returns 413", async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "zip-store-"));
+  const a = createApp({ token: "secret", dataDir, maxBytes: 16 });
+  const body = Buffer.concat([Buffer.from("PK"), Buffer.alloc(32, 0x41)]);
+  const res = await request(a)
+    .post("/upload")
+    .auth("user", "secret")
+    .attach("file", body, "big.zip");
+  assert.equal(res.status, 413);
+  assert.deepEqual(res.body, { error: "file too large" });
+});
