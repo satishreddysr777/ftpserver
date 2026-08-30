@@ -53,11 +53,24 @@ function createApp({ token, dataDir, maxBytes = DEFAULT_MAX_BYTES }) {
     if (!store.hasFile()) {
       return res.status(404).json({ error: "no file yet" });
     }
-    res.set({
-      "Content-Type": "application/zip",
-      "Content-Disposition": 'attachment; filename="latest.zip"',
-    });
-    store.createReadStream().pipe(res);
+    res.sendFile(
+      store.filePath(),
+      {
+        headers: {
+          "Content-Type": "application/zip",
+          "Content-Disposition": 'attachment; filename="latest.zip"',
+          "Cache-Control": "private, no-store",
+        },
+      },
+      (err) => {
+        if (!err) return;
+        if (res.headersSent) {
+          res.destroy();
+        } else {
+          res.status(500).end();
+        }
+      }
+    );
   });
 
   app.post(

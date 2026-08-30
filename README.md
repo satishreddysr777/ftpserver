@@ -2,6 +2,8 @@
 
 Store one zip on this server. Download it from anywhere with curl (curl will ask for the password).
 
+Uploads accept **zip files only**, up to **100 MB**. A new upload replaces the previous file.
+
 ## Commands
 
 Upload:
@@ -34,3 +36,5 @@ Open http://localhost:3000
 4. Add a volume mounted at `/data` so the zip survives restarts.
 5. Health check path is `/health` (already in `railway.toml`).
 6. Use the public HTTPS URL in the curl commands above.
+
+Uploads are held in memory before being written to disk, so give the Railway service enough RAM for a 100 MB upload (prefer at least **512 MB**).
