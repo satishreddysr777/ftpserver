@@ -12,10 +12,16 @@ Upload:
 curl -u user -F "file=@backup.zip" https://YOUR-APP.up.railway.app/upload
 ```
 
-Download:
+Download (saves the original uploaded name, e.g. `backup.zip`):
 
 ```bash
-curl -u user -o latest.zip https://YOUR-APP.up.railway.app/latest.zip
+curl -u user -OJ https://YOUR-APP.up.railway.app/download
+```
+
+Or download by that name:
+
+```bash
+curl -u user -O https://YOUR-APP.up.railway.app/backup.zip
 ```
 
 Username can be `user`. The password is the `AUTH_TOKEN` you set on Railway.
@@ -23,7 +29,7 @@ Username can be `user`. The password is the `AUTH_TOKEN` you set on Railway.
 ## Run locally
 
 ```bash
-AUTH_TOKEN=devtoken DATA_DIR=./data PORT=3000 npm start
+AUTH_TOKEN=devtoken DATA_DIR="$PWD/data" PORT=3000 npm start
 ```
 
 Open http://localhost:3000

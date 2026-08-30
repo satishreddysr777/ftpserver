@@ -42,23 +42,28 @@ function createApp({ token, dataDir, maxBytes = DEFAULT_MAX_BYTES }) {
       path.join(__dirname, "..", "public", "index.html"),
       "utf8"
     );
-    const status = store.hasFile() ? "file stored" : "";
+    const status = store.hasFile()
+      ? "file stored: " + store.currentName()
+      : "";
     res
       .status(200)
       .type("html")
       .send(template.replace("<!--STATUS-->", status));
   });
 
-  app.get("/latest.zip", requireBasicAuth(token), (req, res) => {
+  function sendStoredZip(res) {
     if (!store.hasFile()) {
       return res.status(404).json({ error: "no file yet" });
     }
+    const name = store.currentName();
+    const escaped = name.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
     res.sendFile(
       store.filePath(),
       {
+        dotfiles: "allow",
         headers: {
           "Content-Type": "application/zip",
-          "Content-Disposition": 'attachment; filename="latest.zip"',
+          "Content-Disposition": 'attachment; filename="' + escaped + '"',
           "Cache-Control": "private, no-store",
         },
       },
@@ -71,6 +76,24 @@ function createApp({ token, dataDir, maxBytes = DEFAULT_MAX_BYTES }) {
         }
       }
     );
+  }
+
+  app.get("/download", requireBasicAuth(token), (req, res) => {
+    sendStoredZip(res);
+  });
+
+  app.get("/latest.zip", requireBasicAuth(token), (req, res) => {
+    sendStoredZip(res);
+  });
+
+  app.get("/:name", requireBasicAuth(token), (req, res) => {
+    if (!store.hasFile()) {
+      return res.status(404).json({ error: "no file yet" });
+    }
+    if (req.params.name !== store.currentName()) {
+      return res.status(404).json({ error: "no file yet" });
+    }
+    sendStoredZip(res);
   });
 
   app.post(
@@ -91,8 +114,13 @@ function createApp({ token, dataDir, maxBytes = DEFAULT_MAX_BYTES }) {
       if (!isZip(req.file)) {
         return res.status(400).json({ error: "only .zip files allowed" });
       }
-      store.saveZip(req.file.buffer);
-      res.status(200).json({ ok: true, size: req.file.buffer.length });
+      let name;
+      try {
+        name = store.saveZip(req.file.buffer, req.file.originalname);
+      } catch {
+        return res.status(400).json({ error: "only .zip files allowed" });
+      }
+      res.status(200).json({ ok: true, size: req.file.buffer.length, name });
     }
   );
 

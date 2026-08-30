@@ -126,7 +126,7 @@
 <body>
   <main>
     <h1>Zip Store</h1>
-    <p class="hint">Upload or download the latest zip</p>
+    <p class="hint">Upload or download a zip. Download keeps the original file name.</p>
 
     <label for="password">Password</label>
     <input type="password" id="password" autocomplete="current-password">
@@ -193,7 +193,9 @@
           return;
         }
         setStatus(JSON.stringify(data), "ok");
-        document.getElementById("stored").textContent = "file stored";
+        document.getElementById("stored").textContent = data.name
+          ? "file stored: " + data.name
+          : "file stored";
       } catch (err) {
         setStatus(String(err), "err");
       }
@@ -202,7 +204,7 @@
     document.getElementById("download").addEventListener("click", async () => {
       setStatus("Downloading…");
       try {
-        const res = await fetch("/latest.zip", {
+        const res = await fetch("/download", {
           headers: { Authorization: authHeader() },
         });
         if (!res.ok) {
@@ -211,15 +213,18 @@
           return;
         }
         const blob = await res.blob();
+        const header = res.headers.get("content-disposition") || "";
+        const match = header.match(/filename="([^"]+)"/);
+        const filename = match ? match[1] : "download.zip";
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "latest.zip";
+        a.download = filename;
         document.body.appendChild(a);
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
-        setStatus("Downloaded latest.zip", "ok");
+        setStatus("Downloaded " + filename, "ok");
       } catch (err) {
         setStatus(String(err), "err");
       }
