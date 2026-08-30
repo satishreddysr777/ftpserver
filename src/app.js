@@ -1,8 +1,16 @@
 const express = require("express");
+const multer = require("multer");
 const { requireBasicAuth } = require("./auth");
 const { createStore } = require("./store");
 
 const DEFAULT_MAX_BYTES = 100 * 1024 * 1024;
+
+function isZip(file) {
+  if (!file || !file.originalname) return false;
+  if (!file.originalname.toLowerCase().endsWith(".zip")) return false;
+  if (!file.buffer || file.buffer.length < 2) return false;
+  return file.buffer[0] === 0x50 && file.buffer[1] === 0x4b;
+}
 
 function createApp({ token, dataDir, maxBytes = DEFAULT_MAX_BYTES }) {
   if (!token) {
@@ -18,6 +26,10 @@ function createApp({ token, dataDir, maxBytes = DEFAULT_MAX_BYTES }) {
   app.locals.maxBytes = maxBytes;
 
   const store = createStore(dataDir);
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: maxBytes },
+  });
 
   app.get("/health", (req, res) => {
     res.status(200).type("text/plain").send("ok");
@@ -33,6 +45,29 @@ function createApp({ token, dataDir, maxBytes = DEFAULT_MAX_BYTES }) {
     });
     store.createReadStream().pipe(res);
   });
+
+  app.post(
+    "/upload",
+    requireBasicAuth(token),
+    (req, res, next) => {
+      upload.single("file")(req, res, (err) => {
+        if (err && err.code === "LIMIT_FILE_SIZE") {
+          return res.status(413).json({ error: "file too large" });
+        }
+        if (err) {
+          return res.status(400).json({ error: "only .zip files allowed" });
+        }
+        next();
+      });
+    },
+    (req, res) => {
+      if (!isZip(req.file)) {
+        return res.status(400).json({ error: "only .zip files allowed" });
+      }
+      store.saveZip(req.file.buffer);
+      res.status(200).json({ ok: true, size: req.file.buffer.length });
+    }
+  );
 
   return app;
 }
