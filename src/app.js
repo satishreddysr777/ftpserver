@@ -1,3 +1,5 @@
+const path = require("node:path");
+const fs = require("node:fs");
 const express = require("express");
 const multer = require("multer");
 const { requireBasicAuth } = require("./auth");
@@ -33,6 +35,18 @@ function createApp({ token, dataDir, maxBytes = DEFAULT_MAX_BYTES }) {
 
   app.get("/health", (req, res) => {
     res.status(200).type("text/plain").send("ok");
+  });
+
+  app.get("/", (req, res) => {
+    const template = fs.readFileSync(
+      path.join(__dirname, "..", "public", "index.html"),
+      "utf8"
+    );
+    const status = store.hasFile() ? "file stored" : "";
+    res
+      .status(200)
+      .type("html")
+      .send(template.replace("<!--STATUS-->", status));
   });
 
   app.get("/latest.zip", requireBasicAuth(token), (req, res) => {

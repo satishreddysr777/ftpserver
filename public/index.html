@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zip Store</title>
+  <style>
+    :root {
+      --bg: #1a1d23;
+      --panel: #252a33;
+      --text: #e8eaed;
+      --muted: #9aa0a6;
+      --accent: #5b9fd4;
+      --accent-hover: #7ab3e0;
+      --border: #3a4049;
+      --drop: #2a3140;
+      --ok: #6bbf7a;
+      --err: #e07070;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", Georgia, serif;
+      background: linear-gradient(160deg, #1a1d23 0%, #243044 50%, #1a1d23 100%);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    main {
+      width: 100%;
+      max-width: 28rem;
+    }
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin: 0 0 0.25rem;
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin: 0 0 1.25rem;
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+    input[type="password"] {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--panel);
+      color: var(--text);
+      font-size: 1rem;
+      margin-bottom: 1rem;
+    }
+    #drop {
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      background: var(--drop);
+      padding: 1.75rem 1rem;
+      text-align: center;
+      color: var(--muted);
+      cursor: pointer;
+      margin-bottom: 0.75rem;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    #drop.dragover {
+      border-color: var(--accent);
+      background: #2f3a4d;
+      color: var(--text);
+    }
+    #file {
+      width: 100%;
+      margin-bottom: 1rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .actions {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    button {
+      flex: 1;
+      padding: 0.65rem 1rem;
+      border: none;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #0d1117;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    button.secondary:hover {
+      border-color: var(--accent);
+      background: var(--panel);
+    }
+    #stored {
+      min-height: 1.25rem;
+      margin-bottom: 0.75rem;
+      color: var(--ok);
+      font-size: 0.9rem;
+    }
+    #status {
+      min-height: 1.25rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+      word-break: break-word;
+    }
+    #status.ok { color: var(--ok); }
+    #status.err { color: var(--err); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Zip Store</h1>
+    <p class="hint">Upload or download the latest zip</p>
+
+    <label for="password">Password</label>
+    <input type="password" id="password" autocomplete="current-password">
+
+    <div id="drop">Drop a .zip here, or choose a file below</div>
+    <input type="file" id="file" accept=".zip,application/zip">
+
+    <div class="actions">
+      <button type="button" id="upload">Upload</button>
+      <button type="button" id="download" class="secondary">Download</button>
+    </div>
+
+    <div id="stored"><!--STATUS--></div>
+    <div id="status" role="status"></div>
+  </main>
+  <script>
+    const passwordEl = document.getElementById("password");
+    const fileEl = document.getElementById("file");
+    const dropEl = document.getElementById("drop");
+    const statusEl = document.getElementById("status");
+
+    function authHeader() {
+      return "Basic " + btoa("user:" + passwordEl.value);
+    }
+
+    function setStatus(msg, kind) {
+      statusEl.textContent = msg;
+      statusEl.className = kind || "";
+    }
+
+    dropEl.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropEl.classList.add("dragover");
+    });
+    dropEl.addEventListener("dragleave", () => {
+      dropEl.classList.remove("dragover");
+    });
+    dropEl.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropEl.classList.remove("dragover");
+      if (e.dataTransfer.files.length) {
+        fileEl.files = e.dataTransfer.files;
+      }
+    });
+    dropEl.addEventListener("click", () => fileEl.click());
+
+    document.getElementById("upload").addEventListener("click", async () => {
+      if (!fileEl.files.length) {
+        setStatus("Choose a .zip file first", "err");
+        return;
+      }
+      const formData = new FormData();
+      formData.append("file", fileEl.files[0]);
+      setStatus("Uploading…");
+      try {
+        const res = await fetch("/upload", {
+          method: "POST",
+          headers: { Authorization: authHeader() },
+          body: formData,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setStatus(JSON.stringify(data), "err");
+          return;
+        }
+        setStatus(JSON.stringify(data), "ok");
+        document.getElementById("stored").textContent = "file stored";
+      } catch (err) {
+        setStatus(String(err), "err");
+      }
+    });
+
+    document.getElementById("download").addEventListener("click", async () => {
+      setStatus("Downloading…");
+      try {
+        const res = await fetch("/latest.zip", {
+          headers: { Authorization: authHeader() },
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          setStatus(JSON.stringify(data), "err");
+          return;
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "latest.zip";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        setStatus("Downloaded latest.zip", "ok");
+      } catch (err) {
+        setStatus(String(err), "err");
+      }
+    });
+  </script>
+</body>
+</html>

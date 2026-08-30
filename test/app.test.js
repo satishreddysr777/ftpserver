@@ -136,3 +136,21 @@ test("POST /upload over maxBytes returns 413", async () => {
   assert.equal(res.status, 413);
   assert.deepEqual(res.body, { error: "file too large" });
 });
+
+test("GET / is public HTML", async () => {
+  const res = await request(makeApp()).get("/");
+  assert.equal(res.status, 200);
+  assert.match(res.headers["content-type"], /html/);
+  assert.match(res.text, /password/i);
+  assert.doesNotMatch(res.text, /secret/);
+});
+
+test("GET / mentions file stored when a zip exists", async () => {
+  const a = makeApp();
+  await request(a)
+    .post("/upload")
+    .auth("user", "secret")
+    .attach("file", zipBuffer("page"), "p.zip");
+  const res = await request(a).get("/");
+  assert.match(res.text, /file stored/i);
+});
