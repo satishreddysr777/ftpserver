@@ -12,3 +12,18 @@ test("GET /health succeeds without auth", async () => {
   assert.equal(res.status, 200);
   assert.equal(res.text, "ok");
 });
+
+test("GET /latest.zip without auth returns 401", async () => {
+  const res = await request(app()).get("/latest.zip");
+  assert.equal(res.status, 401);
+  assert.equal(res.headers["www-authenticate"], 'Basic realm="zip-store"');
+  assert.deepEqual(res.body, { error: "unauthorized" });
+});
+
+test("GET /latest.zip with wrong password returns 401", async () => {
+  const res = await request(app())
+    .get("/latest.zip")
+    .auth("user", "wrong");
+  assert.equal(res.status, 401);
+  assert.equal(res.headers["www-authenticate"], 'Basic realm="zip-store"');
+});

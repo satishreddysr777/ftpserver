@@ -1,4 +1,5 @@
 const express = require("express");
+const { requireBasicAuth } = require("./auth");
 
 const DEFAULT_MAX_BYTES = 100 * 1024 * 1024;
 
@@ -17,6 +18,10 @@ function createApp({ token, dataDir, maxBytes = DEFAULT_MAX_BYTES }) {
 
   app.get("/health", (req, res) => {
     res.status(200).type("text/plain").send("ok");
+  });
+
+  app.get("/latest.zip", requireBasicAuth(token), (req, res) => {
+    res.status(404).json({ error: "no file yet" });
   });
 
   return app;
